@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Warrior Run Challenge</title>
+<style>
+:root{--bg:#000;--panel:#0d0d0d;--line:#2b2b2b;--fg:#f2f2f2;--muted:#9a9a9a;--c0:#ff6b5e;--c1:#4da3ff;--c2:#ffb52e;--ok:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:20px}
+.eyebrow{margin:0 0 4px;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:2rem}
+.take{margin:8px 0 0;font-size:1.1rem;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr);gap:16px}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.card h2{margin:0 0 10px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.big{font-family:Georgia,serif;font-size:2.6rem;line-height:1.05;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);margin:4px 0 0;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:14px 0 6px}
+.bar>span{display:block;height:100%;border-radius:999px;background:var(--ok)}
+.facts{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px;font-variant-numeric:tabular-nums}
+.facts b{display:block;font-size:1.15rem;font-weight:500}
+.facts span{color:var(--muted);font-size:.8rem}
+.cos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:560px){.cos{grid-template-columns:minmax(0,1fr)}}
+.co{border-top:3px solid var(--co);padding-top:10px;min-width:0}
+.co h3{margin:0;font-size:.95rem;font-weight:500}
+.mi{font-family:Georgia,serif;font-size:1.9rem;font-variant-numeric:tabular-nums;margin:2px 0}
+.co p{margin:0;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.co .bar>span{background:var(--co)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:8px;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+#chart{position:relative}
+#chart svg{width:100%;height:auto;display:block}
+.tip{position:absolute;top:8px;pointer-events:none;background:#161616;border:1px solid #333;border-radius:8px;padding:8px 10px;font-size:.8rem;color:#d0d0d0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip b{color:var(--fg)}
+.foot{color:var(--muted);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Cincinnati Battalion Army ROTC &middot; Dec 12 &ndash; Jan 10</p>
+    <h1>Winter Warrior Run Challenge</h1>
+    <p class="take" id="take"></p>
+  </header>
+
+  <div class="top">
+    <section class="card">
+      <h2>Total raised</h2>
+      <div class="big" id="raised">&mdash;</div>
+      <p class="sub">of <span id="goal"></span> goal &middot; <span id="pct"></span> there</p>
+      <div class="bar" role="img" aria-label="Progress toward the fundraising goal"><span id="barfill" style="width:0"></span></div>
+      <div class="facts">
+        <div><b id="donations">&mdash;</b><span>donations</span></div>
+        <div><b id="cadets">&mdash;</b><span>cadets signed up</span></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Miles by company</h2>
+      <div class="cos" id="miles"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Total miles over time</h2>
+    <div class="legend" aria-hidden="true">
+      <span><i style="--c:var(--c0)"></i>Redhawk</span>
+      <span><i style="--c:var(--c1)"></i>Musketeer</span>
+      <span><i style="--c:var(--c2)"></i>Bearcat</span>
+    </div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Fundraising by company</h2>
+    <div class="cos" id="funds"></div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+
+  <section class="card">
+    <h2>Pledged donations</h2>
+    <p class="sub">Pledged donations won't be reflected in these totals until the end of the event.</p>
+  </section>
+</div>
+
+<script>
+fetch('data.json?v='+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(function(DATA){
+(function(){
+  const COS=['Redhawk','Musketeer','Bearcat'], COL=['var(--c0)','var(--c1)','var(--c2)'];
+  const f1=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const f0=n=>n.toLocaleString('en-US',{maximumFractionDigits:0});
+  const usd0=n=>'$'+f0(n);
+  const usd2=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const $=id=>document.getElementById(id);
+  const fund=DATA.fundraising;
+
+  // totals from the logged runs
+  const tot=COS.map((c,i)=>{
+    const r=DATA.runs.filter(x=>x.c===c);
+    const runners=new Set(r.map(x=>x.r));
+    return {company:c,i,miles:Math.round(r.reduce((s,x)=>s+Number(x.m),0)*100)/100,runs:r.length,runners:runners.size};
+  });
+  const sorted=[...tot].sort((a,b)=>b.miles-a.miles);
+  const bat=Math.round(tot.reduce((s,x)=>s+x.miles,0)*100)/100;
+  $('take').innerHTML='<b>'+sorted[0].company+'</b> leads with <b>'+f1(sorted[0].miles)+'</b> miles, ahead of <b>'+sorted[1].company+'</b> at <b>'+f1(sorted[1].miles)+'</b>. The battalion has run <b>'+f1(bat)+'</b> miles and raised <b>'+usd0(fund.raised)+'</b>.';
+
+  // fundraising card
+  $('raised').textContent=usd0(fund.raised);
+  $('goal').textContent=usd0(fund.goal);
+  $('pct').textContent=(fund.raised/fund.goal*100).toFixed(1)+'%';
+  $('barfill').style.width=Math.max(1,Math.min(100,fund.raised/fund.goal*100))+'%';
+  $('donations').textContent=f0(fund.donations);
+  $('cadets').textContent=f0(fund.cadets);
+
+  // miles tiles
+  $('miles').innerHTML=tot.map(t=>'<div class="co" style="--co:'+COL[t.i]+'"><h3>'+t.company+' Company</h3><div class="mi">'+f1(t.miles)+'</div><p>'+t.runs+' runs &middot; '+t.runners+' runners</p></div>').join('');
+
+  // fundraising tiles
+  const fsum=COS.reduce((s,c)=>s+(+fund['raised'+c]||0),0);
+  $('funds').innerHTML=COS.map((c,i)=>{
+    const v=+fund['raised'+c]||0, share=fsum>0?v/fsum:0;
+    return '<div class="co" style="--co:'+COL[i]+'"><h3>'+c+' Company</h3><div class="mi">'+usd2(v)+'</div><div class="bar"><span style="width:'+Math.max(1,share*100)+'%"></span></div><p>'+Math.round(share*100)+'% of company fundraising</p></div>';
+  }).join('');
+
+  const upd=new Date(fund.updated);
+  const stamp=upd.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
+  $('foot').textContent="Miles are summed from logged runs, rucks and swims (400 m = 1 mile) in each company's Strava club from Dec 12 on. Fundraising comes from the campaign page; company amounts come from its team leaderboard. Last updated: "+stamp+".";
+
+  // line chart
+  const snaps=DATA.snapshots.map(s=>({t:new Date(s.ts),v:[+s.Redhawk,+s.Musketeer,+s.Bearcat]})).filter(s=>!isNaN(s.t)).sort((a,b)=>a.t-b.t);
+  const W=760,H=340,m={t:16,r:110,b:30,l:40};
+  const t0=snaps[0].t.getTime(), t1=snaps[snaps.length-1].t.getTime()||t0+1;
+  const x=t=>m.l+(t-t0)/Math.max(1,t1-t0)*(W-m.l-m.r);
+  const ymax=Math.max(10,...snaps.flatMap(s=>s.v))*1.08;
+  const step=ymax>120?50:ymax>60?20:ymax>30?10:5;
+  const y=v=>H-m.b-(v/ymax)*(H-m.t-m.b);
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Line chart of cumulative miles for Redhawk, Musketeer and Bearcat over time">';
+  for(let g=0;g<=ymax;g+=step){svg+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="#222"/><text x="'+(m.l-6)+'" y="'+(y(g)+4)+'" text-anchor="end" fill="#9a9a9a" font-size="11">'+g+'</text>';}
+  const days=[];for(let d=new Date(t0);d.getTime()<=t1+864e5;d=new Date(d.getTime()+864e5)){days.push(d);}
+  const every=Math.max(1,Math.ceil(days.length/7));
+  days.forEach((d,i)=>{if(i%every===0&&d.getTime()<=t1+1){const lbl=d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'});svg+='<text x="'+x(d.getTime())+'" y="'+(H-8)+'" text-anchor="middle" fill="#9a9a9a" font-size="11">'+lbl+'</text>';}});
+  const last=snaps[snaps.length-1];
+  COS.forEach((c,i)=>{
+    const pts=snaps.map(s=>x(s.t.getTime()).toFixed(1)+','+y(s.v[i]).toFixed(1)).join(' ');
+    svg+='<polyline points="'+pts+'" fill="none" stroke="'+['#ff6b5e','#4da3ff','#ffb52e'][i]+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    svg+='<circle cx="'+x(last.t.getTime())+'" cy="'+y(last.v[i])+'" r="4" fill="'+['#ff6b5e','#4da3ff','#ffb52e'][i]+'"/>';
+  });
+  const ends=COS.map((c,i)=>({c,y:y(last.v[i]),v:last.v[i]})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
+  ends.forEach(e=>{svg+='<text x="'+(x(last.t.getTime())+9)+'" y="'+(e.y+4)+'" fill="#f2f2f2" font-size="11">'+e.c+' '+f1(e.v)+'</text>';});
+  svg+='<line id="hv" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="#555" style="display:none"/><rect id="hit" x="'+m.l+'" y="'+m.t+'" width="'+(W-m.l-m.r)+'" height="'+(H-m.t-m.b)+'" fill="transparent"/></svg>';
+  const box=$('chart');box.innerHTML=svg+'<div class="tip" id="tip" hidden></div>';
+  const hv=box.querySelector('#hv'),tip=$('tip'),hit=box.querySelector('#hit'),sv=box.querySelector('svg');
+  hit.addEventListener('pointermove',ev=>{
+    const r=sv.getBoundingClientRect(), px=(ev.clientX-r.left)/r.width*W;
+    const d=snaps.reduce((a,b)=>Math.abs(x(b.t.getTime())-px)<Math.abs(x(a.t.getTime())-px)?b:a);
+    hv.setAttribute('x1',x(d.t.getTime()));hv.setAttribute('x2',x(d.t.getTime()));hv.style.display='';
+    tip.innerHTML='<b>'+d.t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+'</b>'+COS.map((c,i)=>'<div>'+c+': '+f1(d.v[i])+' mi</div>').join('');
+    tip.hidden=false;
+    tip.style.left=Math.min(Math.max(0,x(d.t.getTime())/W*r.width+12),r.width-160)+'px';
+  });
+  hit.addEventListener('pointerleave',()=>{hv.style.display='none';tip.hidden=true;});
+})();
+}).catch(function(e){document.querySelector('.wrap').insertAdjacentHTML('beforeend','<p class="foot">Could not load the latest data. Please refresh the page.</p>');});
+</script>
+</body>
+</html>
